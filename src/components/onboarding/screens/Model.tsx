@@ -23,6 +23,7 @@ import {
 } from "../../shared/modelTable/capabilities";
 import {
   ModelTable,
+  Note,
   NO_FILTERS,
   useModelFilters,
   type TableSection,
@@ -86,7 +87,7 @@ export const Model: React.FC<ModelProps> = ({
   const speedWords = useSpeedWords();
   const { modelId, extraModelId, downloadId, set } = useOnboardingStore();
   const [showAll, setShowAll] = useState(false);
-  const { filters, setFilters, matches } = useModelFilters();
+  const { filters, setFilters, matches, searching } = useModelFilters();
   const rootRef = useRef<HTMLDivElement>(null);
 
   const { picks, groups, offered, grading } = models;
@@ -113,9 +114,12 @@ export const Model: React.FC<ModelProps> = ({
 
   const byId = useMemo(() => new Map(offered.map((m) => [m.id, m])), [offered]);
   const rowFor = (id: string): ModelRow | undefined =>
-    [...groups.picks, ...groups.others, ...groups.partial].find(
-      (r) => r.model.id === id,
-    );
+    [
+      ...groups.picks,
+      ...groups.others,
+      ...groups.partial,
+      ...groups.untested,
+    ].find((r) => r.model.id === id);
 
   const ui = i18n.language;
   const nameOf = (code: string) => languageName(code, ui);
@@ -302,7 +306,7 @@ export const Model: React.FC<ModelProps> = ({
           {!(dense && showsDownload(id)) && (
             <span {...vt(id, "d")} className="mt-[2px] text-ink-2">
               {role === "extra"
-                ? row.model.description
+                ? row.model.description || t("settings.models.untestedNote")
                 : t(`onboarding.model.lines.${ROLE_KEYS[role]}`)}
             </span>
           )}
@@ -565,7 +569,16 @@ export const Model: React.FC<ModelProps> = ({
   /* ---------------- every model ---------------- */
 
   const kept = (rows: ModelRow[]) => entriesFor(rows).filter(matches);
-  // Picks, then the rest by value; models missing a language last.
+  // As in Settings, keep untested downloads out of the default list.
+  // A model already on disk or picked from search stays visible.
+  const untested = groups.untested.filter(
+    ({ model }) =>
+      filters.query.trim() ||
+      model.id === selectedId ||
+      models.infoFor(model)?.is_downloaded,
+  );
+  const hidden = groups.untested.length - untested.length;
+  // Keep untested matches separate from the curated language groups.
   const sections: TableSection[] = [
     {
       key: "fits",
@@ -576,6 +589,12 @@ export const Model: React.FC<ModelProps> = ({
       key: "partial",
       label: t("modelTable.missingLanguage"),
       rows: kept(groups.partial),
+    },
+    {
+      key: "untested",
+      label: t("settings.models.sections.untested"),
+      rows: kept(untested),
+      note: t("settings.models.untestedNote"),
     },
   ].filter((s) => s.rows.length);
 
@@ -625,6 +644,14 @@ export const Model: React.FC<ModelProps> = ({
           setFilters={setFilters}
           sections={sections}
           renderRow={tableRow}
+          footer={
+            !searching &&
+            hidden > 0 && (
+              <Note>
+                {t("settings.models.untestedHidden", { count: hidden })}
+              </Note>
+            )
+          }
           onEscape={close}
           focusOnMount
         />

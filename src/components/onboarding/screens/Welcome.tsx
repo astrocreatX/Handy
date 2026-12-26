@@ -13,8 +13,8 @@ import { OnboardingShell, ScreenHeader } from "../OnboardingShell";
 import { AppLanguageMenu } from "../AppLanguageMenu";
 import { useOnboardingStore } from "../onboardingStore";
 import { CHINESE_SCRIPTS, isChinese } from "@/lib/utils/languageSuggestions";
-import { CURATED_ASR, isWeakLanguage } from "@/lib/models/catalog";
-import { modelMatchesLanguage } from "@handy-computer/models";
+import { isWeakLanguage } from "@/lib/models/catalog";
+import { catalog, modelMatchesLanguage } from "@handy-computer/models";
 import { getSupportedLanguage } from "@/i18n";
 import { languageList } from "@/lib/constants/languages";
 import { useSettings } from "@/hooks/useSettings";
@@ -36,7 +36,7 @@ export const Welcome: React.FC<WelcomeProps> = ({ progress, onContinue }) => {
     languages,
     onChange: (next) => {
       // A model picked for other languages no longer counts as the pick.
-      const picked = CURATED_ASR.find((m) => m.id === modelId);
+      const picked = modelId && catalog.getModel(modelId);
       const stillFits =
         !picked || next.every((l) => modelMatchesLanguage(picked, l));
       set({

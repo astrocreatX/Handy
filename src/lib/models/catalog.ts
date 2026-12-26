@@ -17,10 +17,8 @@ export type { CatalogModel, MachineTier };
 
 const M = catalog.methodology;
 
-/** Curated speech models. */
-export const CURATED_ASR: CatalogModel[] = catalog.curatedModels.filter(
-  (m) => m.role === "asr",
-);
+/** All speech models are searchable. Only curated ones inform recommendations. */
+export const ASR_MODELS = catalog.models.filter((m) => m.role === "asr");
 
 /** Measured word (or character) error for one language, in percent. */
 export const errorFor = (
@@ -69,7 +67,8 @@ export const geoMean = (xs: number[]) =>
 
 /** No curated model hears this language well (under 20% errors). */
 export const isWeakLanguage = (language: string): boolean => {
-  const errors = CURATED_ASR.filter((m) => modelMatchesLanguage(m, language))
+  const errors = catalog.curatedModels
+    .filter((m) => modelMatchesLanguage(m, language))
     .map((m) => errorFor(m, language))
     .filter((e): e is number => e != null);
   return !errors.length || Math.min(...errors) >= M.maxLanguageErrorPercent;
@@ -163,6 +162,8 @@ interface ModelGroups {
   others: ModelRow[];
   /** Models missing one of your languages: fewest missing, then accuracy. */
   partial: ModelRow[];
+  /** Outside the curated list, shown separately when searching. */
+  untested: ModelRow[];
 }
 
 export const groupModels = (
@@ -172,7 +173,11 @@ export const groupModels = (
   picks: ModelPick[],
 ): ModelGroups => {
   const roles = new Map(picks.map((p) => [p.model.id, p.role]));
-  const rank = rankFor(languages, tier, models);
+  const rank = rankFor(
+    languages,
+    tier,
+    models.filter((m) => m.curated),
+  );
   const rows: ModelRow[] = models.map((model) => {
     const errors = languages.map((l) => errorFor(model, l));
     return {
@@ -191,15 +196,16 @@ export const groupModels = (
       .map((p) => rows.find((r) => r.model.id === p.model.id))
       .filter((r): r is ModelRow => !!r),
     others: rows
-      .filter((r) => !r.role && !r.missing.length)
+      .filter((r) => r.model.curated && !r.role && !r.missing.length)
       .sort((a, b) => score(a) - score(b)),
     partial: rows
-      .filter((r) => !r.role && r.missing.length)
+      .filter((r) => r.model.curated && !r.role && r.missing.length)
       .sort(
         (a, b) =>
           a.missing.length - b.missing.length ||
           (a.error ?? 99) - (b.error ?? 99),
       ),
+    untested: rows.filter((r) => !r.model.curated),
   };
 };
 

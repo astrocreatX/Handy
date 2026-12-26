@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { ModelInfo } from "@/bindings";
 import { useModelStore } from "@/stores/modelStore";
 import {
-  CURATED_ASR,
+  ASR_MODELS,
   groupModels,
   picksFor,
   type CatalogModel,
@@ -14,7 +14,7 @@ import { useMachineTier } from "./useMachineTier";
 /**
  * The app's models joined to the catalog by repo, with the picks, groups and
  * grades for these languages on this machine. Shared by onboarding and the
- * Models page; only curated models the app can download are offered.
+ * Models page. Only offer speech models known to the backend.
  */
 export const useModelCatalog = (languages: string[]) => {
   const tier = useMachineTier();
@@ -32,7 +32,7 @@ export const useModelCatalog = (languages: string[]) => {
   const infoFor = (model: CatalogModel) => infoByRepo.get(model.repository);
 
   const offered = useMemo(
-    () => CURATED_ASR.filter((m) => infoByRepo.has(m.repository)),
+    () => ASR_MODELS.filter((m) => infoByRepo.has(m.repository)),
     [infoByRepo],
   );
 
